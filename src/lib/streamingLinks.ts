@@ -18,6 +18,12 @@ const SEARCH_URL_BY_PROVIDER: Record<string, (title: string) => string> = {
     `https://play.google.com/store/search?q=${encodeURIComponent(t)}&c=movies`,
   'Rakuten TV': (t) => `https://www.rakuten.tv/es/search?q=${encodeURIComponent(t)}`,
   SkyShowtime: (t) => `https://www.skyshowtime.com/search?q=${encodeURIComponent(t)}`,
+  // De las gratuitas solo están las que se ha comprobado que abren su
+  // buscador. 3Cat y Atresplayer no dejaron probarlo, y un enlace que acaba
+  // en un 404 es peor que un logo que no se puede tocar.
+  'Pluto TV': (t) => `https://pluto.tv/es/search?q=${encodeURIComponent(t)}`,
+  // Ojo: el parámetro es `query`, no `q`.
+  'RTVE Play': (t) => `https://www.rtve.es/play/buscador/?query=${encodeURIComponent(t)}`,
 }
 
 /**

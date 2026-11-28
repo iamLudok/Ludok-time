@@ -368,6 +368,9 @@ async function main() {
   eq_('marcarlo dos veces devuelve el mismo', primera, segunda)
   eq_('y sigue habiendo uno', (await listFavourites()).length, 1)
 
+  // Se ordenan por fecha de alta: sin esta pausa, los dos podían caer en el
+  // mismo milisegundo y el orden salía al azar (fallaba una de cada pocas veces).
+  await new Promise((r) => setTimeout(r, 5))
   await addFavourite(emma)
   eq_('dos favoritos', (await listFavourites()).length, 2)
   // El último marcado va primero.

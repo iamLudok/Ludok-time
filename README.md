@@ -68,13 +68,23 @@ It was born when TV Time went down and a whole watch history was lost with it. H
 dropped), sorting by recent or by rating, "Continue watching" at the top and your favorite actors
 below.
 
+**My platforms.** In Settings you pick the services you have (Netflix, Prime Video, Disney+,
+Crunchyroll…) and whether free services count. Series that aren't on any of them move to a
+collapsed "No están en tus plataformas" (not on your platforms) section at the end of "Continue
+watching", so they don't bury the ones you can actually watch. When the app opens it checks where
+the series you're watching or have paused are available (each one at most every 12 hours), and
+tells you when one arrives on your platforms. A series that hasn't been checked yet counts as
+available: hiding it for lack of data would be worse. The data is JustWatch's, and it's per series,
+not per episode: if a platform only has some seasons, it still counts.
+
 **Add.** Search TMDB and Open Library, and add books by hand when they don't show up. Before adding,
 you get a **preview** with the full details.
 
 **Detail pages.** Synopsis, rating, status and dates. Series and movies also have:
 
-- **Where to watch** in Spain (JustWatch data through TMDB), with a link that opens the title's
-  search on each platform.
+- **Where to watch** in Spain (JustWatch data through TMDB): subscription, free (with or without
+  ads), and rent or buy. Tapping a logo opens the title's search on that platform, for the ones whose
+  search link is known.
 - **You might also like**: similar titles, filtered by original language so an anime doesn't
   recommend Western series just because they share a genre.
 - **Cast**: the top 12, by relevance.
@@ -82,7 +92,9 @@ you get a **preview** with the full details.
 **Episodes.** Mark one, "up to here" or a whole season, and edit the watch date. If you mark
 episode 12 while 1 to 11 are unwatched, it offers to mark those too (and you can ask it to stop
 asking for that series). Only **already aired** episodes are stored: TMDB returns whole seasons
-including future episodes, and storing them left progress stuck at 24/25.
+including future episodes, and storing them left progress stuck at 24/25. The same goes for the
+placeholder episodes TMDB adds when a new season is announced ("Episode 1", no date, no still):
+they're left out, and if one slipped in it's removed on the next sync, as long as it isn't marked.
 
 **Upcoming.** When the next episode of each series you follow comes out, sorted by what arrives
 first, and below that the new releases of your favorite actors. It's a live query to TMDB: a stale
@@ -120,7 +132,9 @@ There is no Ludok Time server and no analytics, but the app does talk to externa
 
 > **What does leave your phone:**
 > - **TMDB** (`api.themoviedb.org`, `image.tmdb.org`): your searches, the titles and actors you
->   open, and your API key. It's the source for series, movies, cast, platforms and dates.
+>   open, and your API key. It's the source for series, movies, cast, platforms and dates. With "My
+>   platforms" on, it's also asked where the series you're watching or have paused are available,
+>   which sends their TMDB ids; your list of platforms never leaves the phone.
 > - **Open Library** (`openlibrary.org`, `covers.openlibrary.org`): your book searches and the
 >   covers.
 > - **Your Nextcloud**, if you turn on automatic backup: the whole backup, with your user and your
