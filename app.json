@@ -2,7 +2,7 @@
   "expo": {
     "name": "Ludok Time",
     "slug": "ludok-time",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "scheme": "ludoktime",
     "icon": "./assets/icon.png",
@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "com.ludok.time",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#7A45C4",
         "foregroundImage": "./assets/android-icon-foreground.png"

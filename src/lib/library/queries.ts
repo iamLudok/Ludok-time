@@ -107,7 +107,13 @@ export async function recomputeSeriesStatus(itemId: string): Promise<void> {
     // No pisar una fecha de "completada" ya existente: si desmarcas un
     // episodio por error y lo vuelves a marcar, no debe parecer que la
     // terminaste hoy si en realidad la terminaste hace tiempo.
-    if (!item.completedAt) patch.completedAt = Date.now()
+    //
+    // Y la fecha es la del último episodio visto, no la de hoy: una serie
+    // también se completa sin que marques nada, al quitarse un episodio
+    // fantasma que era lo único pendiente, y entonces «hoy» no es verdad.
+    // Al marcar el último a mano, su fecha ya es ahora, así que da lo mismo.
+    const lastWatched = eps.reduce((max, e) => Math.max(max, e.watchedAt ?? 0), 0)
+    if (!item.completedAt) patch.completedAt = lastWatched || Date.now()
     if (!item.startedAt) patch.startedAt = Date.now()
   }
   if (Object.keys(patch).length) await updateItem(itemId, patch)

@@ -26,6 +26,8 @@ export default function SettingsScreen() {
   const episodes = useAllEpisodes()
 
   const [tmdbKey, setTmdbKey] = useState('')
+  // Oculta por defecto: es personal y esta pantalla acaba en capturas.
+  const [showKey, setShowKey] = useState(false)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => setTmdbKey(settings.tmdbApiKey), [settings.tmdbApiKey])
@@ -129,6 +131,7 @@ export default function SettingsScreen() {
             placeholderTextColor={palette.faint}
             autoCapitalize="none"
             autoCorrect={false}
+            secureTextEntry={!showKey}
             style={field}
           />
           <View style={styles.actions}>
@@ -137,6 +140,11 @@ export default function SettingsScreen() {
               kind="primary"
               small
               onPress={() => updateSettings({ tmdbApiKey: tmdbKey.trim() })}
+            />
+            <Button
+              title={showKey ? 'Ocultar' : 'Ver'}
+              small
+              onPress={() => setShowKey((v) => !v)}
             />
             <Button
               title="Abrir TMDB"

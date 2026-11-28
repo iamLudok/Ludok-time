@@ -50,6 +50,7 @@ import {
   rewatchMovie,
   undoMovieRewatch,
 } from '../src/lib/library'
+import { recomputeSeriesStatus } from '../src/lib/library/queries'
 import {
   matchPlatform,
   toItemProviders,
@@ -646,6 +647,21 @@ async function main() {
   const st = await getSettings()
   eq_('las plataformas se guardan', st.myPlatforms?.join(','), 'netflix')
   eq_('y lo gratuito', st.countFree, true)
+
+  console.log('\n=== 23. Completada sin marcar nada: fecha del último visto, no hoy ===')
+  await useFreshDb()
+  const sid = await seedSeries(3)
+  const eps3 = await getDb().select().from(episodesTable).where(eq(episodesTable.itemId, sid))
+  // Dos vistos con fecha, y el tercero es el «fantasma» que se quita.
+  const ordenados = eps3.sort((a, b) => a.episode - b.episode)
+  await getDb().update(episodesTable).set({ watched: true, watchedAt: 1_700_000_000_000 }).where(eq(episodesTable.id, ordenados[0].id))
+  await getDb().update(episodesTable).set({ watched: true, watchedAt: 1_700_500_000_000 }).where(eq(episodesTable.id, ordenados[1].id))
+  await getDb().update(schema.items).set({ status: 'watching', completedAt: null }).where(eq(schema.items.id, sid))
+  await getDb().delete(episodesTable).where(eq(episodesTable.id, ordenados[2].id))
+  await recomputeSeriesStatus(sid)
+  const completa = await readFullItem(sid)
+  eq_('pasa a completada', completa?.status, 'completed')
+  eq_('con la fecha del último episodio visto', completa?.completedAt, 1_700_500_000_000)
 
   console.log(
     failures === 0

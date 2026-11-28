@@ -224,12 +224,13 @@ function MissingEpisodes({
   const sync = async () => {
     setSyncing(true)
     try {
-      const { added, failedSeasons } = await syncSeriesEpisodes(itemId)
-      toast(
-        added > 0
-          ? `${added} episodio${added === 1 ? '' : 's'} nuevo${added === 1 ? '' : 's'}`
-          : 'No hay nada nuevo en TMDB',
-      )
+      const { added, removed, failedSeasons } = await syncSeriesEpisodes(itemId)
+      const parts = [
+        added > 0 && `${added} episodio${added === 1 ? '' : 's'} nuevo${added === 1 ? '' : 's'}`,
+        removed > 0 &&
+          `${removed} episodio${removed === 1 ? '' : 's'} sin emitir quitado${removed === 1 ? '' : 's'}`,
+      ].filter(Boolean)
+      toast(parts.length ? parts.join(' · ') : 'No hay nada nuevo en TMDB')
       if (failedSeasons > 0) {
         toast(`${failedSeasons} temporada${failedSeasons === 1 ? '' : 's'} sin comprobar`)
       }
