@@ -12,6 +12,7 @@ import {
   syncSeriesEpisodes,
 } from '../../src/lib/library'
 import { getSeriesFull, type TmdbSeriesFull } from '../../src/lib/tmdb'
+import { saveProviders, toItemProviders } from '../../src/lib/availability'
 import type { Episode } from '../../src/types'
 import { DetailHead } from '../../src/ui/DetailHead'
 import { Txt } from '../../src/ui/Text'
@@ -50,12 +51,18 @@ export default function SeriesDetail() {
     let alive = true
     setTmdb(undefined)
     getSeriesFull(tmdbId)
-      .then((s) => alive && setTmdb(s))
+      .then((s) => {
+        // Ya que viene en la misma respuesta, se aprovecha para dejar al día
+        // dónde está: así «Continuar viendo» lo refleja al volver sin esperar
+        // a la próxima comprobación.
+        if (id) saveProviders(id, toItemProviders(s.providers)).catch(() => {})
+        if (alive) setTmdb(s)
+      })
       .catch(() => alive && setTmdb(null))
     return () => {
       alive = false
     }
-  }, [tmdbId])
+  }, [tmdbId, id])
 
   // Al entrar se hacen tres arreglos silenciosos, sin tocar nada de lo marcado:
   // rellenar las fotos de las series añadidas antes de que existieran, quitar

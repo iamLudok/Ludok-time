@@ -17,7 +17,7 @@ import type {
   PersonRow,
   SettingsRow,
 } from './schema'
-import type { Item, Episode, PastWatch, Person, Settings } from '../types'
+import type { Item, ItemProvider, Episode, PastWatch, Person, Settings } from '../types'
 
 type ItemInsert = typeof items.$inferInsert
 type EpisodeInsert = typeof episodes.$inferInsert
@@ -29,6 +29,20 @@ type SettingsInsert = typeof settings.$inferInsert
 const u = <T>(v: T | null): T | undefined => (v === null ? undefined : v)
 /** undefined → null */
 const n = <T>(v: T | undefined): T | null => (v === undefined ? null : v)
+
+/**
+ * JSON de una columna de texto. Si está corrupto se da por vacío: es una caché
+ * o una preferencia, y no merece la pena que una fila rara tumbe la biblioteca.
+ */
+function parseJson<T>(v: string | null): T | undefined {
+  if (v === null) return undefined
+  try {
+    return JSON.parse(v) as T
+  } catch {
+    return undefined
+  }
+}
+const toJson = (v: unknown): string | null => (v === undefined ? null : JSON.stringify(v))
 
 export function rowToItem(r: ItemRow): Item {
   return {
@@ -53,6 +67,8 @@ export function rowToItem(r: ItemRow): Item {
     addedAt: r.addedAt,
     startedAt: u(r.startedAt),
     completedAt: u(r.completedAt),
+    providers: parseJson<ItemProvider[]>(r.providers),
+    providersCheckedAt: u(r.providersCheckedAt),
   }
 }
 
@@ -79,6 +95,8 @@ export function itemToRow(i: Item): ItemInsert {
     addedAt: i.addedAt,
     startedAt: n(i.startedAt),
     completedAt: n(i.completedAt),
+    providers: toJson(i.providers),
+    providersCheckedAt: n(i.providersCheckedAt),
   }
 }
 
@@ -166,6 +184,8 @@ export function rowToSettings(r: SettingsRow): Settings {
     nextcloudFolder: u(r.nextcloudFolder),
     autoBackup: u(r.autoBackup),
     lastAutoBackupAt: u(r.lastAutoBackupAt),
+    myPlatforms: parseJson<string[]>(r.myPlatforms),
+    countFree: u(r.countFree),
     schemaVersion: r.schemaVersion,
   }
 }
@@ -184,6 +204,8 @@ export function settingsToRow(s: Settings): SettingsInsert {
     nextcloudFolder: n(s.nextcloudFolder),
     autoBackup: n(s.autoBackup),
     lastAutoBackupAt: n(s.lastAutoBackupAt),
+    myPlatforms: toJson(s.myPlatforms),
+    countFree: n(s.countFree),
     schemaVersion: s.schemaVersion ?? SCHEMA_VERSION,
   }
 }

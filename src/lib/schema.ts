@@ -32,6 +32,10 @@ export const items = sqliteTable('items', {
   addedAt: integer('addedAt').notNull(),
   startedAt: integer('startedAt'),
   completedAt: integer('completedAt'),
+  // JSON con la lista de `ItemProvider`: es una caché de TMDB que solo se lee
+  // entera, y una tabla aparte sería mucho montaje para eso.
+  providers: text('providers'),
+  providersCheckedAt: integer('providersCheckedAt'),
 })
 
 export const episodes = sqliteTable('episodes', {
@@ -79,6 +83,9 @@ export const settings = sqliteTable('settings', {
   nextcloudFolder: text('nextcloudFolder'),
   autoBackup: integer('autoBackup', { mode: 'boolean' }),
   lastAutoBackupAt: integer('lastAutoBackupAt'),
+  // JSON con la lista de claves de plataforma.
+  myPlatforms: text('myPlatforms'),
+  countFree: integer('countFree', { mode: 'boolean' }),
   schemaVersion: integer('schemaVersion').notNull(),
 })
 

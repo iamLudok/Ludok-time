@@ -30,7 +30,8 @@ export function WhereToWatch({
     ...new Map(list.map((p) => [baseProviderName(p.name), p])).values(),
   ]
   const flatrate = dedupe(data.providers.filter((p) => p.type === 'flatrate'))
-  const other = dedupe(data.providers.filter((p) => p.type !== 'flatrate'))
+  const free = dedupe(data.providers.filter((p) => p.type === 'free' || p.type === 'ads'))
+  const other = dedupe(data.providers.filter((p) => p.type === 'rent' || p.type === 'buy'))
 
   const Row = ({ label, list }: { label: string; list: WatchProviders['providers'] }) => (
     <View style={styles.row}>
@@ -66,6 +67,7 @@ export function WhereToWatch({
     <View style={[styles.card, { borderColor: palette.line }]}>
       <Txt variant="section">Dónde verla</Txt>
       {flatrate.length > 0 && <Row label="Con suscripción" list={flatrate} />}
+      {free.length > 0 && <Row label="Gratis" list={free} />}
       {other.length > 0 && <Row label="Alquiler / compra" list={other} />}
       <Txt variant="small" tone="faint">
         España · toca un logo para buscarlo ahí · datos de JustWatch

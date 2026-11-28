@@ -378,8 +378,11 @@ export async function getSeasonEpisodes(seriesId: number, season: number): Promi
 export interface WatchProvider {
   name: string
   logoUrl: string
-  /** 'flatrate' = suscripción, 'rent' = alquiler, 'buy' = compra. */
-  type: 'flatrate' | 'rent' | 'buy'
+  /**
+   * 'flatrate' = suscripción, 'rent' = alquiler, 'buy' = compra, 'free' =
+   * gratis, 'ads' = gratis con anuncios (RTVE Play, Pluto TV, Atresplayer…).
+   */
+  type: 'flatrate' | 'rent' | 'buy' | 'free' | 'ads'
 }
 
 export interface WatchProviders {
@@ -396,7 +399,14 @@ interface RawProvider {
 interface RawWatchProviders {
   results?: Record<
     string,
-    { link?: string; flatrate?: RawProvider[]; rent?: RawProvider[]; buy?: RawProvider[] }
+    {
+      link?: string
+      flatrate?: RawProvider[]
+      rent?: RawProvider[]
+      buy?: RawProvider[]
+      free?: RawProvider[]
+      ads?: RawProvider[]
+    }
   >
 }
 
@@ -415,6 +425,10 @@ function toProviders(raw: RawWatchProviders | undefined, region: string): WatchP
     link: forRegion.link,
     providers: [
       ...mapList(forRegion.flatrate, 'flatrate'),
+      // Antes se descartaban, y una serie gratis en RTVE Play parecía no estar
+      // en ningún sitio.
+      ...mapList(forRegion.free, 'free'),
+      ...mapList(forRegion.ads, 'ads'),
       ...mapList(forRegion.rent, 'rent'),
       ...mapList(forRegion.buy, 'buy'),
     ],

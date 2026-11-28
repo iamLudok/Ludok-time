@@ -195,6 +195,8 @@ export async function importBackup(
       nextcloudUser: parsed.settings.nextcloudUser || current.nextcloudUser,
       nextcloudFolder: parsed.settings.nextcloudFolder || current.nextcloudFolder,
       autoBackup: parsed.settings.autoBackup ?? current.autoBackup,
+      myPlatforms: parsed.settings.myPlatforms ?? current.myPlatforms,
+      countFree: parsed.settings.countFree ?? current.countFree,
       id: 'app',
     })
   }

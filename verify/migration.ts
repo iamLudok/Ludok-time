@@ -260,6 +260,12 @@ async function main() {
   const item3 = await conFuturos.execute('SELECT COUNT(*) AS n FROM episodes')
   check('los episodios siguen ahí tras migrar', Number(item3.rows[0]?.n) > 0)
 
+  console.log('\n=== 7c. Columnas de «Mis plataformas» tras migrar ===')
+  const itemCols9 = await columns(conFuturos, 'items')
+  for (const c of ['providers', 'providersCheckedAt']) check(`items tiene ${c}`, itemCols9.includes(c))
+  const setCols9 = await columns(conFuturos, 'settings')
+  for (const c of ['myPlatforms', 'countFree']) check(`settings tiene ${c}`, setCols9.includes(c))
+
   console.log('\n=== 8. Migrar dos veces no rompe nada ===')
   await migrate(old)
   const again = await old.execute('SELECT * FROM items')

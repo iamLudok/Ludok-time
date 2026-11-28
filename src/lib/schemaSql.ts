@@ -27,7 +27,9 @@ CREATE TABLE IF NOT EXISTS items (
   askMarkPrevious INTEGER,
   addedAt INTEGER NOT NULL,
   startedAt INTEGER,
-  completedAt INTEGER
+  completedAt INTEGER,
+  providers TEXT,
+  providersCheckedAt INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS episodes (
@@ -56,6 +58,8 @@ CREATE TABLE IF NOT EXISTS settings (
   nextcloudFolder TEXT,
   autoBackup INTEGER,
   lastAutoBackupAt INTEGER,
+  myPlatforms TEXT,
+  countFree INTEGER,
   schemaVersion INTEGER NOT NULL
 );
 
@@ -138,6 +142,12 @@ export const MIGRATIONS: string[] = [
      watchedAt INTEGER
    );
    CREATE INDEX IF NOT EXISTS past_watches_itemId_idx ON past_watches (itemId);`,
+  // v8 → v9: «Mis plataformas» y dónde está cada serie, para separar en
+  // «Continuar viendo» lo que no puedes ver y avisar cuando llegue.
+  `ALTER TABLE items ADD COLUMN providers TEXT;
+   ALTER TABLE items ADD COLUMN providersCheckedAt INTEGER;
+   ALTER TABLE settings ADD COLUMN myPlatforms TEXT;
+   ALTER TABLE settings ADD COLUMN countFree INTEGER;`,
 ]
 
 /** Versión actual del esquema local. */

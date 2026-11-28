@@ -22,7 +22,7 @@ import {
   episodes as episodesTable,
   pastWatches as pastWatchesTable,
 } from '../src/lib/schema'
-import { itemToRow, episodeToRow, rowToPastWatch } from '../src/lib/rows'
+import { itemToRow, episodeToRow, rowToPastWatch, rowToItem } from '../src/lib/rows'
 import {
   setEpisodeWatched,
   setEpisodeWatchedAt,
@@ -50,6 +50,17 @@ import {
   rewatchMovie,
   undoMovieRewatch,
 } from '../src/lib/library'
+import {
+  matchPlatform,
+  toItemProviders,
+  whereCanIWatch,
+  refreshAvailability,
+  arrivalsMessage,
+  RECHECK_MS,
+} from '../src/lib/availability'
+import { DEFAULT_SETTINGS } from '../src/lib/backupCore'
+import { getSettings, updateSettings } from '../src/lib/settings'
+import type { WatchProviders } from '../src/lib/tmdb'
 import type { TmdbSeason } from '../src/lib/tmdb'
 import {
   listFavourites,
@@ -117,6 +128,11 @@ async function seedSeries(episodeCount = 5, seasons = 1): Promise<string> {
 async function readItem(id: string): Promise<Item | undefined> {
   const rows = await getDb().select().from(itemsTable).where(eq(itemsTable.id, id)).limit(1)
   return rows[0] as unknown as Item | undefined
+}
+/** Como `readItem`, pero pasando por `rowToItem`: hace falta para los campos en JSON. */
+async function readFullItem(id: string): Promise<Item | undefined> {
+  const rows = await getDb().select().from(itemsTable).where(eq(itemsTable.id, id)).limit(1)
+  return rows[0] ? rowToItem(rows[0]) : undefined
 }
 async function readEp(id: string) {
   const rows = await getDb().select().from(episodesTable).where(eq(episodesTable.id, id)).limit(1)
@@ -525,6 +541,111 @@ async function main() {
   eq_('serie completada', statusLabel('completed'), 'Completado')
   eq_('etiqueta de episodio', epLabel({ season: 2, episode: 5, title: 'Hola' } as Episode), 'S2E5 · Hola')
   eq_('sin título', epLabel({ season: 2, episode: 5 } as Episode), 'S2E5')
+
+  console.log('\n=== 19. Mis plataformas: qué cuenta como cada una ===')
+  eq_('Netflix', matchPlatform('Netflix')?.key, 'netflix')
+  eq_('Netflix con anuncios es Netflix', matchPlatform('Netflix Standard with Ads')?.key, 'netflix')
+  eq_('Prime', matchPlatform('Amazon Prime Video')?.key, 'prime')
+  eq_('Prime con anuncios', matchPlatform('Amazon Prime Video with Ads')?.key, 'prime')
+  eq_('el videoclub de Amazon NO es Prime', matchPlatform('Amazon Video'), undefined)
+  eq_('Disney Plus y Disney+ son lo mismo', matchPlatform('Disney+')?.key, 'disney')
+  eq_('Movistar Plus+', matchPlatform('Movistar Plus+')?.key, 'movistar')
+  eq_('una que no está en la lista', matchPlatform('RTVE Play'), undefined)
+
+  const wp: WatchProviders = {
+    providers: [
+      { name: 'Netflix', logoUrl: '', type: 'flatrate' },
+      { name: 'Netflix basic with Ads', logoUrl: '', type: 'flatrate' },
+      { name: 'Apple TV', logoUrl: '', type: 'buy' },
+      { name: 'RTVE Play', logoUrl: '', type: 'free' },
+    ],
+  }
+  const saved = toItemProviders(wp)
+  check('alquiler y compra no se guardan', !saved.some((p) => p.name === 'Apple TV'))
+  eq_('se guardan suscripción y gratis', saved.length, 3)
+
+  console.log('\n=== 20. ¿La puedo ver? ===')
+  const off = { ...DEFAULT_SETTINGS }
+  const mine = { ...DEFAULT_SETTINGS, myPlatforms: ['netflix', 'prime'] }
+  const mineFree = { ...mine, countFree: true }
+  const rtve = [{ name: 'RTVE Play', type: 'free' as const }]
+  eq_('función apagada: no se sabe', whereCanIWatch(saved, off), undefined)
+  eq_('sin mirar aún: no se sabe', whereCanIWatch(undefined, mine), undefined)
+  eq_('está en Netflix', whereCanIWatch(saved, mine), 'Netflix')
+  eq_('solo gratis y sin contar lo gratis: no', whereCanIWatch(rtve, mine), null)
+  eq_('solo gratis y contándolo: sí', whereCanIWatch(rtve, mineFree), 'RTVE Play (gratis)')
+  eq_('en ningún sitio', whereCanIWatch([], mineFree), null)
+  eq_(
+    'una plataforma que no tienes no cuenta',
+    whereCanIWatch([{ name: 'Disney Plus', type: 'flatrate' }], mine),
+    null,
+  )
+  eq_(
+    'gratis con anuncios también es gratis',
+    whereCanIWatch([{ name: 'Pluto TV', type: 'ads' }], mineFree),
+    'Pluto TV (gratis)',
+  )
+
+  console.log('\n=== 21. Avisar cuando llega a tus plataformas ===')
+  await useFreshDb()
+  const now = 1_800_000_000_000
+  const base: Item = {
+    id: 'x',
+    type: 'series',
+    source: 'tmdb',
+    sourceId: '1',
+    title: 'X',
+    status: 'on_hold',
+    rating: 0,
+    addedAt: 1,
+  }
+  const sinSitio: Item = { ...base, id: 'a', sourceId: '1', title: 'Sin sitio', providers: [], providersCheckedAt: now - RECHECK_MS }
+  const nueva: Item = { ...base, id: 'b', sourceId: '2', title: 'Nunca mirada' }
+  const reciente: Item = { ...base, id: 'c', sourceId: '3', title: 'Mirada hace nada', providers: [], providersCheckedAt: now - 1000 }
+  const pelicula: Item = { ...base, id: 'd', type: 'movie', sourceId: '4', title: 'Peli' }
+  const abandonada: Item = { ...base, id: 'e', sourceId: '5', status: 'dropped', title: 'Abandonada' }
+  for (const i of [sinSitio, nueva, reciente, pelicula, abandonada]) {
+    await getDb().insert(schema.items).values(itemToRow(i))
+  }
+  const asked: number[] = []
+  const enNetflix = async (id: number): Promise<WatchProviders> => {
+    asked.push(id)
+    return { providers: [{ name: 'Netflix', logoUrl: '', type: 'flatrate' }] }
+  }
+  const llegadas = await refreshAvailability(
+    [sinSitio, nueva, reciente, pelicula, abandonada],
+    mine,
+    now,
+    enNetflix,
+  )
+  eq_('avisa solo de la que antes no estaba', llegadas.length, 1)
+  eq_('y es esa', llegadas[0]?.item.id, 'a')
+  eq_('dice dónde', llegadas[0]?.where, 'Netflix')
+  check('no pregunta por la mirada hace nada', !asked.includes(3))
+  check('ni por pelis ni abandonadas', !asked.includes(4) && !asked.includes(5))
+  check('la nunca mirada sí se pregunta (pero sin aviso)', asked.includes(2))
+  const guardada = await readFullItem('b')
+  eq_('y queda guardado dónde está', guardada?.providers?.[0]?.name, 'Netflix')
+  eq_('con la hora de la consulta', guardada?.providersCheckedAt, now)
+  eq_('aviso de una', arrivalsMessage(llegadas), 'Ya está en Netflix: Sin sitio')
+  eq_('sin llegadas no hay aviso', arrivalsMessage([]), null)
+
+  const falla = async (): Promise<WatchProviders> => {
+    throw new Error('sin red')
+  }
+  const antes = await readFullItem('a')
+  await refreshAvailability([{ ...sinSitio }], mine, now + RECHECK_MS * 2, falla)
+  const despues = await readFullItem('a')
+  check('un fallo de red no borra lo que había', JSON.stringify(antes?.providers) === JSON.stringify(despues?.providers))
+  eq_('con la función apagada no pregunta nada', (await refreshAvailability([sinSitio], off, now * 2, enNetflix)).length, 0)
+
+  console.log('\n=== 22. Lo nuevo sobrevive a ir y volver por la base ===')
+  const back = await readFullItem('a')
+  check('providers es una lista', Array.isArray(back?.providers))
+  await updateSettings({ myPlatforms: ['netflix'], countFree: true })
+  const st = await getSettings()
+  eq_('las plataformas se guardan', st.myPlatforms?.join(','), 'netflix')
+  eq_('y lo gratuito', st.countFree, true)
 
   console.log(
     failures === 0

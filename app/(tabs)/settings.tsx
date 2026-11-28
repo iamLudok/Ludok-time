@@ -11,6 +11,7 @@ import { updateSettings } from '../../src/lib/settings'
 import { shareBackup, pickJsonFile, importBackup, daysSinceBackup } from '../../src/lib/backup'
 import { useLibraryItems, useAllEpisodes } from '../../src/hooks/useLibrary'
 import { NextcloudSettings } from '../../src/components/NextcloudSettings'
+import { PlatformSettings } from '../../src/components/PlatformSettings'
 
 const THEMES = [
   { key: 'system' as const, label: 'Sistema' },
@@ -111,6 +112,8 @@ export default function SettingsScreen() {
         </Card>
 
         <NextcloudSettings />
+
+        <PlatformSettings />
 
         {/* TMDB */}
         <Card>

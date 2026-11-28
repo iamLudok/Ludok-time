@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { FlatList, Pressable, View, StyleSheet, useWindowDimensions } from 'react-native'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { AppState, FlatList, Pressable, View, StyleSheet, useWindowDimensions } from 'react-native'
 import { useRouter } from 'expo-router'
 import { Screen, Empty } from '../../src/ui/Screen'
 import { Txt } from '../../src/ui/Text'
@@ -12,6 +12,9 @@ import { ContinueWatching } from '../../src/components/ContinueWatching'
 import { BackupBanner } from '../../src/components/BackupBanner'
 import { FavouritePeople } from '../../src/components/FavouritePeople'
 import { useLibraryItems, useAllEpisodes } from '../../src/hooks/useLibrary'
+import { useSettingsQuery } from '../../src/hooks/useSettings'
+import { refreshAvailability, arrivalsMessage } from '../../src/lib/availability'
+import { useToast } from '../../src/ui/Toast'
 import type { MediaType, Status } from '../../src/types'
 
 type TypeFilter = 'all' | MediaType
@@ -54,6 +57,39 @@ export default function LibraryScreen() {
 
   const { data: items, ready } = useLibraryItems()
   const episodes = useAllEpisodes()
+  const { data: settings, ready: settingsReady } = useSettingsQuery()
+  const toast = useToast()
+
+  // Dónde está cada serie: al abrir, al volver a la app y al cambiar «Mis
+  // plataformas». `refreshAvailability` ya se salta lo mirado hace poco, así
+  // que llamarla de más es gratis. Las series se leen de un ref para no
+  // relanzarlo cada vez que marcas un episodio (cambia la lista de items).
+  const itemsRef = useRef(items)
+  itemsRef.current = items
+  const platformsKey = (settings.myPlatforms ?? []).join(',') + (settings.countFree ? '+free' : '')
+  useEffect(() => {
+    if (!ready || !settingsReady || !platformsKey) return
+    let running = false
+    const run = () => {
+      if (running) return
+      running = true
+      refreshAvailability(itemsRef.current, settings)
+        .then((arrivals) => {
+          const msg = arrivalsMessage(arrivals)
+          if (msg) toast(msg)
+        })
+        .catch(() => {})
+        .finally(() => {
+          running = false
+        })
+    }
+    run()
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') run()
+    })
+    return () => sub.remove()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, settingsReady, platformsKey])
 
   const cardWidth = useMemo(
     () => (width - space.lg * 2 - space.md * (COLUMNS - 1)) / COLUMNS,

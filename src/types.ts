@@ -63,6 +63,22 @@ export interface Item {
   addedAt: number
   startedAt?: number
   completedAt?: number
+  /**
+   * Dónde se puede ver sin pagar aparte (suscripción o gratis), según la última
+   * consulta a TMDB/JustWatch. Se guarda la lista entera y no solo «sí/no» a
+   * propósito: así cambiar «Mis plataformas» en Ajustes se nota al momento, sin
+   * volver a preguntar a TMDB por cada serie. Ausente = nunca se ha mirado.
+   */
+  providers?: ItemProvider[]
+  /** Cuándo se consultó `providers` por última vez. */
+  providersCheckedAt?: number
+}
+
+/** Una plataforma donde está un título, tal y como la nombra TMDB. */
+export interface ItemProvider {
+  name: string
+  /** 'flatrate' = con suscripción; 'free' y 'ads' = gratis (con o sin anuncios). */
+  type: 'flatrate' | 'free' | 'ads'
 }
 
 export interface Episode {
@@ -111,6 +127,13 @@ export interface Settings {
   autoBackup?: boolean
   /** Última subida automática correcta. */
   lastAutoBackupAt?: number
+  /**
+   * Plataformas que tienes (claves de `PLATFORMS` en `lib/availability.ts`).
+   * Vacío o ausente = la función está apagada y nada se separa.
+   */
+  myPlatforms?: string[]
+  /** Si lo que está gratis (RTVE Play, Pluto TV…) cuenta como «lo puedo ver». */
+  countFree?: boolean
   schemaVersion: number
 }
 
