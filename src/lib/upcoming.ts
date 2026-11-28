@@ -80,15 +80,17 @@ export async function fetchUpcoming(series: Item[]): Promise<Upcoming[]> {
       const item = series[index++]
       try {
         const s = await getSeries(Number(item.sourceId))
-        // Serie terminada o cancelada: no hay siguiente que esperar.
-        if (s.inProduction === false) continue
-        if (!s.nextEpisode) continue
-        // El anterior ya salió pero no está en tu lista (el siguiente aún no sale,
-        // así que no había ninguna pista): se trae solo, sin pedirte nada.
+        // El último emitido no está en tu lista: se trae solo, sin pedirte nada.
+        // Va ANTES de mirar si hay siguiente: cuando una temporada sale entera
+        // de golpe (lo normal en Netflix) no queda ningún episodio anunciado,
+        // y si se comprobara después nunca llegaría a traerse.
         const last = s.lastEpisode
         if (last && !(await hasEpisode(item.id, last.season, last.episode))) {
           await syncSeriesEpisodes(item.id).catch(() => {})
         }
+        // Serie terminada o cancelada: no hay siguiente que esperar.
+        if (s.inProduction === false) continue
+        if (!s.nextEpisode) continue
         results.push({
           item,
           next: s.nextEpisode,
