@@ -6,7 +6,7 @@ import { items as itemsTable, episodes as episodesTable } from '../schema'
 import { itemToRow } from '../rows'
 import { chunk } from '../sqlHelpers'
 import { getMovie, getSeries, getSeasonEpisodes, posterUrl } from '../tmdb'
-import type { TmdbSeason } from '../tmdb'
+import type { TmdbSeason, TmdbSeries } from '../tmdb'
 import type { Item, Episode, MediaType, Status } from '../../types'
 import {
   getItem,
@@ -190,17 +190,25 @@ export async function addSeriesFromTmdb(
 
 export interface SyncSeriesResult {
   added: number
+  /** Episodios fantasma (sin ver) que se han quitado. */
+  removed: number
   failedSeasons: number
 }
 
 /**
  * Vuelve a consultar TMDB y añade los episodios nuevos que falten (series en
- * emisión). No toca los episodios ya guardados: nunca pisa su estado "visto".
+ * emisión). No pisa nunca el estado "visto" de lo guardado.
+ *
+ * También quita los episodios «plantilla» SIN VER que se hayan colado (ver
+ * `unannouncedEpisodes`). Antes eso solo se hacía al abrir la ficha, y como
+ * esta sincronización corre en segundo plano desde «Próximos», un episodio
+ * fantasma podía quedarse semanas en «Continuar viendo» (pasó con el S18E1 de
+ * «La que se avecina», que TMDB tenía como «Episodio 1» sin fecha ni foto).
  */
 export async function syncSeriesEpisodes(itemId: string): Promise<SyncSeriesResult> {
   const item = await getItem(itemId)
   if (!item || item.type !== 'series' || item.source !== 'tmdb' || !item.sourceId) {
-    return { added: 0, failedSeasons: 0 }
+    return { added: 0, removed: 0, failedSeasons: 0 }
   }
   const tmdbId = Number(item.sourceId)
 
@@ -227,13 +235,18 @@ export async function syncSeriesEpisodes(itemId: string): Promise<SyncSeriesResu
       still: posterUrl(e.stillPath, 'w185'),
       watched: false,
     }))
-  if (nuevos.length) {
-    await insertEpisodes(nuevos)
-    // Una serie «completada» con un episodio nuevo sin ver vuelve a «viendo»:
-    // si no, no aparecería en «Continuar viendo».
+  // Se decide con los datos generales de la serie, no con los de cada
+  // temporada: una temporada que no haya cargado no hace quitar nada.
+  const sobran = unannouncedEpisodes(s, existing)
+  if (sobran.length) await deleteEpisodes(sobran)
+  if (nuevos.length) await insertEpisodes(nuevos)
+  if (nuevos.length || sobran.length) {
+    // Una serie «completada» con un episodio nuevo sin ver vuelve a «viendo»
+    // (si no, no aparecería en «Continuar viendo»), y al revés si lo único
+    // pendiente era un episodio fantasma.
     await recomputeSeriesStatus(itemId)
   }
-  return { added: nuevos.length, failedSeasons }
+  return { added: nuevos.length, removed: sobran.length, failedSeasons }
 }
 
 /**
@@ -308,21 +321,35 @@ export async function dropUnannouncedSeasons(itemId: string): Promise<number> {
   if (!item || item.type !== 'series' || item.source !== 'tmdb' || !item.sourceId) return 0
 
   const s = await getSeries(Number(item.sourceId))
-  const announced = new Set(announcedSeasons(s.seasons).map((se) => se.seasonNumber))
+  const sobran = unannouncedEpisodes(s, await episodesOf(itemId))
+  if (!sobran.length) return 0
 
-  const eps = await episodesOf(itemId)
-  // Además de las temporadas sin anunciar: los episodios «plantilla» de una
-  // temporada sí anunciada (sin fecha y posteriores al último emitido).
-  const sobran = eps.filter(
+  await deleteEpisodes(sobran)
+  await recomputeSeriesStatus(itemId)
+  return sobran.length
+}
+
+/**
+ * Episodios guardados SIN VER que, según TMDB ahora mismo, no existen todavía:
+ * los de una temporada sin anunciar y los «plantilla» de una temporada sí
+ * anunciada (sin fecha y posteriores al último emitido).
+ *
+ * Si TMDB no devuelve ninguna temporada anunciada no se quita nada: es más
+ * probable una respuesta rara que una serie que ha dejado de existir, y en ese
+ * caso se llevaría por delante todo lo pendiente.
+ */
+function unannouncedEpisodes(s: TmdbSeries, eps: Episode[]): Episode[] {
+  const announced = new Set(announcedSeasons(s.seasons).map((se) => se.seasonNumber))
+  if (!announced.size) return []
+  return eps.filter(
     (e) =>
       !e.watched &&
       (!announced.has(e.season) || !hasAired(e.airDate, undefined, e, s.lastEpisode)),
   )
-  if (!sobran.length) return 0
+}
 
-  for (const part of chunk(sobran.map((e) => e.id))) {
+async function deleteEpisodes(eps: Episode[]): Promise<void> {
+  for (const part of chunk(eps.map((e) => e.id))) {
     await getDb().delete(episodesTable).where(inArray(episodesTable.id, part))
   }
-  await recomputeSeriesStatus(itemId)
-  return sobran.length
 }
